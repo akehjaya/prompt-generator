@@ -1,0 +1,188 @@
+// src/App.js
+import React, { useState } from 'react';
+import Tesseract from 'tesseract.js';
+
+const specializationsVariations = {
+  "Netflix Tone and Style": [
+    "in Netflix cinematic style, ultra realistic, moody lighting, rich colors, professional composition",
+    "in dramatic Netflix tone, soft shadows, vibrant colors, high detail",
+    "in stylish Netflix series look, warm tones, dynamic lighting, editorial quality",
+    "in dark thriller Netflix style, cinematic shadows, intense colors",
+    "in bright Netflix drama style, natural lighting, vivid colors"
+  ],
+  "Korean Drama Tone and Style": [
+    "in Korean drama style, soft pastel colors, romantic lighting, ultra detailed",
+    "in dreamy Korean drama tone, natural glow, soft focus",
+    "in vibrant K-drama look, colorful, emotional expression, cinematic",
+    "in cinematic Korean romance style, warm lighting, subtle highlights",
+    "in high contrast K-drama style, sharp detail, emotional mood"
+  ],
+  "Cinematic Horror": [
+    "in cinematic horror style, eerie lighting, desaturated colors, creepy atmosphere",
+    "in dark horror tone, high contrast shadows, foggy background",
+    "in supernatural horror style, chilling mood, dramatic rim lighting",
+    "in thriller horror style, cold blue tones, unsettling composition",
+    "in gothic horror style, dim lighting, textured grain, haunting vibe"
+  ],
+  "Default": [
+    "in ultra realistic, cinematic, dramatic lighting, rich colors, professional composition",
+    "in editorial style, vibrant colors, shallow depth of field",
+    "in high definition cinematic style, soft backlight, sharp focus",
+    "in professional photoshoot style, natural lighting, vivid details",
+    "in award-winning photography style, moody lighting, rich tones"
+  ]
+};
+
+export default function App() {
+  const [subject, setSubject] = useState('');
+  const [specialization, setSpecialization] = useState('');
+  const [imageFile, setImageFile] = useState(null);
+  const [ocrProcessing, setOcrProcessing] = useState(false);
+  const [prompts, setPrompts] = useState([]);
+  const [copiedIndex, setCopiedIndex] = useState(null);
+
+  const handleFileChange = (e) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setImageFile(file);
+      setSubject('');
+      setOcrProcessing(true);
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imgDataUrl = reader.result;
+        Tesseract.recognize(imgDataUrl, 'eng', { logger: () => {} }).then(({ data: { text } }) => {
+          setSubject(text.trim() || `Image upload: ${file.name}`);
+          setOcrProcessing(false);
+        }).catch(() => {
+          setSubject(`Image upload: ${file.name}`);
+          setOcrProcessing(false);
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const generatePrompt = () => {
+    if (!subject || !specialization) return;
+
+    const variations = specializationsVariations[specialization] || specializationsVariations["Default"];
+    const generated = variations.map((style) =>
+      `${subject} ${style}`
+    );
+    setPrompts(generated);
+    setCopiedIndex(null);
+  };
+
+  const copyToClipboard = (text, index) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedIndex(index);
+      setTimeout(() => setCopiedIndex(null), 2000);
+    });
+  };
+
+  const exportToTxt = () => {
+    if (prompts.length === 0) return;
+    const content = prompts.map((p, i) => `Prompt Variation ${i + 1}:\n${p}\n\n`).join('');
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${subject.replace(/\s+/g, '_') || 'prompts'}.txt`;
+    link.click();
+
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="p-6 bg-gray-900 min-h-screen text-white">
+      <h1 className="text-2xl font-bold mb-6">ROEMAH PROMPT INDONESIA – Photorealistic Prompt Generator</h1>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-4">
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="w-full p-2 mb-2 bg-gray-800 border border-gray-700 rounded text-white cursor-pointer"
+          />
+          {imageFile && (
+            <p className="text-sm text-gray-400 mb-2">Uploaded file: <span className="font-semibold">{imageFile.name}</span></p>
+          )}
+          {ocrProcessing && <p className="text-yellow-400 mb-2">Processing image text (OCR)...</p>}
+
+          <input
+            type="text"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Enter subject or upload image..."
+            className="w-full p-3 bg-gray-800 border border-gray-700 rounded text-white font-bold placeholder-gray-500"
+            disabled={ocrProcessing}
+          />
+
+          <select
+            value={specialization}
+            onChange={(e) => setSpecialization(e.target.value)}
+            className="w-full p-3 bg-gray-800 border border-gray-700 rounded text-white"
+            disabled={ocrProcessing}
+          >
+            <option value="">Choose Specialization</option>
+            <option value="Netflix Tone and Style">Netflix Tone and Style</option>
+            <option value="Korean Drama Tone and Style">Korean Drama Tone and Style</option>
+            <option value="K-Pop Tone and Style">K-Pop Tone and Style</option>
+            <option value="Hollywood Tone and Style">Hollywood Tone and Style</option>
+            <option value="ESPN Tone and Style">ESPN Tone and Style</option>
+            <option value="ESPN Sport Tone and Style">ESPN Sport Tone and Style</option>
+            <option value="National Geographic Tone and Style">National Geographic Tone and Style</option>
+            <option value="Magazine Tone and Style">Magazine Tone and Style</option>
+            <option value="Cinematic Horror">Cinematic Horror</option>
+          </select>
+
+          <button
+            onClick={generatePrompt}
+            className="w-full p-3 bg-blue-600 hover:bg-blue-700 rounded font-bold"
+            disabled={ocrProcessing || !subject || !specialization}
+          >
+            Generate 5 Prompt Variations
+          </button>
+
+          {prompts.length > 0 && (
+            <button
+              onClick={exportToTxt}
+              className="w-full mt-4 p-3 bg-green-600 hover:bg-green-700 rounded font-bold"
+            >
+              Export All to TXT
+            </button>
+          )}
+
+          <p className="text-sm text-gray-400 mt-2">
+            Tip: Upload image or enter subject, choose specialization, then click generate 5 variations.
+          </p>
+        </div>
+
+        <div>
+          {prompts.length > 0 ? (
+            <div className="space-y-4 max-h-[80vh] overflow-y-auto">
+              {prompts.map((prompt, idx) => (
+                <div key={idx} className="relative">
+                  <h3 className="font-bold mb-1">Prompt Variation {idx + 1}:</h3>
+                  <pre className="bg-gray-800 p-3 rounded whitespace-pre-wrap text-sm">{prompt}</pre>
+                  <button
+                    onClick={() => copyToClipboard(prompt, idx)}
+                    className={`absolute top-2 right-2 px-3 py-1 rounded text-sm font-semibold transition-colors
+                      ${copiedIndex === idx ? 'bg-green-500 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}
+                  >
+                    {copiedIndex === idx ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-gray-400">No prompts generated yet. Results will appear here.</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
